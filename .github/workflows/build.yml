@@ -1,0 +1,87 @@
+name: Build test APK
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create Android project
+        run: |
+          mkdir -p app/src/main/java/com/odishamcq/class10
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.11.1' }
+          android {
+            namespace 'com.odishamcq.class10'
+            compileSdk 36
+            defaultConfig {
+              applicationId 'com.odishamcq.class10'
+              minSdk 24
+              targetSdk 36
+              versionCode 1
+              versionName '1.0'
+            }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="OdishaMCQ 10th" android:enableOnBackInvokedCallback="false">
+              <activity android:name=".MainActivity" android:exported="true"
+                  android:configChanges="orientation|screenSize|keyboardHidden"
+                  android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/com/odishamcq/class10/MainActivity.java <<'EOF'
+          package com.odishamcq.class10;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.*;
+          import android.widget.FrameLayout;
+          public class MainActivity extends Activity {
+            private static final String URL = "https://sahunabinkumar71.github.io/appodishamcq10th/";
+            private WebView web;
+            @Override protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              web = new WebView(this);
+              FrameLayout root = new FrameLayout(this);
+              root.setFitsSystemWindows(true);
+              root.addView(web);
+              setContentView(root);
+              web.getSettings().setJavaScriptEnabled(true);
+              web.getSettings().setDomStorageEnabled(true);
+              web.setWebViewClient(new WebViewClient() {
+                @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                  if (r.isForMainFrame()) v.loadDataWithBaseURL(null,
+                    "<meta charset=utf-8><meta name=viewport content='width=device-width'><h3>Please turn on internet. ଇଣ୍ଟରନେଟ୍ ଚାଲୁ କରନ୍ତୁ।</h3><a href='" + URL + "'>Retry</a>",
+                    "text/html", "utf-8", null);
+                }
+              });
+              web.loadUrl(URL);
+            }
+            @Override public void onBackPressed() {
+              if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+            }
+          }
+          EOF
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - run: gradle :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: odishamcq-test-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
