@@ -1,9 +1,10 @@
-name: Build test APK
+name: Build Play Store AAB
 on: workflow_dispatch
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Create Android project
         run: |
           mkdir -p app/src/main/java/com/odishamcq/class10
@@ -12,6 +13,10 @@ jobs:
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
           include ':app'
           EOF
+          mkdir -p app/src/main/res/drawable
+          cp icon-512.png app/src/main/res/drawable/icon.png
+          echo 'android.useAndroidX=true' > gradle.properties
+          echo "$KEY_BASE64" | base64 -d > app/upload.p12
           cat > app/build.gradle <<'EOF'
           plugins { id 'com.android.application' version '8.11.1' }
           android {
@@ -24,12 +29,24 @@ jobs:
               versionCode 1
               versionName '1.0'
             }
+            signingConfigs {
+              release {
+                storeFile file('upload.p12')
+                storeType 'pkcs12'
+                storePassword System.getenv('KEY_PASSWORD')
+                keyAlias 'upload'
+                keyPassword System.getenv('KEY_PASSWORD')
+              }
+            }
+            buildTypes { release { signingConfig signingConfigs.release } }
           }
+          dependencies { implementation 'com.google.android.gms:play-services-ads:24.4.0' }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.INTERNET"/>
-            <application android:label="OdishaMCQ 10th" android:enableOnBackInvokedCallback="false">
+            <application android:label="OdishaMCQ 10th" android:icon="@drawable/icon" android:enableOnBackInvokedCallback="false">
+              <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713"/>
               <activity android:name=".MainActivity" android:exported="true"
                   android:configChanges="orientation|screenSize|keyboardHidden"
                   android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
@@ -46,16 +63,29 @@ jobs:
           import android.app.Activity;
           import android.os.Bundle;
           import android.webkit.*;
-          import android.widget.FrameLayout;
+          import android.widget.LinearLayout;
+          import com.google.ads.mediation.admob.AdMobAdapter;
+          import com.google.android.gms.ads.*;
           public class MainActivity extends Activity {
             private static final String URL = "https://sahunabinkumar71.github.io/appodishamcq10th/";
             private WebView web;
             @Override protected void onCreate(Bundle b) {
               super.onCreate(b);
               web = new WebView(this);
-              FrameLayout root = new FrameLayout(this);
+              LinearLayout root = new LinearLayout(this);
+              root.setOrientation(LinearLayout.VERTICAL);
               root.setFitsSystemWindows(true);
-              root.addView(web);
+              root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+              MobileAds.setRequestConfiguration(new RequestConfiguration.Builder()
+                .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_G).build());
+              MobileAds.initialize(this);
+              AdView ad = new AdView(this);
+              ad.setAdUnitId("ca-app-pub-3940256099942544/6300978111");
+              ad.setAdSize(AdSize.BANNER);
+              root.addView(ad, new LinearLayout.LayoutParams(-1, -2));
+              Bundle npa = new Bundle();
+              npa.putString("npa", "1");
+              ad.loadAd(new AdRequest.Builder().addNetworkExtrasBundle(AdMobAdapter.class, npa).build());
               setContentView(root);
               web.getSettings().setJavaScriptEnabled(true);
               web.getSettings().setDomStorageEnabled(true);
@@ -73,6 +103,8 @@ jobs:
             }
           }
           EOF
+        env:
+          KEY_BASE64: ${{ secrets.KEY_BASE64 }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -80,8 +112,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - run: gradle :app:assembleDebug
+      - run: gradle :app:bundleRelease :app:assembleRelease
+        env:
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       - uses: actions/upload-artifact@v4
         with:
-          name: odishamcq-test-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: odishamcq-playstore
+          path: |
+            app/build/outputs/bundle/release/app-release.aab
+            app/build/outputs/apk/release/app-release.apk
