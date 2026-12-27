@@ -43,7 +43,8 @@ jobs:
           dependencies { implementation 'com.google.android.gms:play-services-ads:24.4.0' }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+            <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove"/>
             <uses-permission android:name="android.permission.INTERNET"/>
             <application android:label="OdishaMCQ 10th" android:icon="@drawable/icon" android:enableOnBackInvokedCallback="false">
               <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713"/>
@@ -77,6 +78,7 @@ jobs:
               root.setFitsSystemWindows(true);
               root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
               MobileAds.setRequestConfiguration(new RequestConfiguration.Builder()
+                .setTagForChildDirectedTreatment(RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE)
                 .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_G).build());
               MobileAds.initialize(this);
               AdView ad = new AdView(this);
